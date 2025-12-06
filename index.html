@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sniper City: Clear Day Patrol</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #87CEEB; font-family: 'Segoe UI', sans-serif; user-select: none; }
+
+        #scope-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; display: none; z-index: 10;
+        }
+
+        .scope-mask {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle at center, transparent 25%, black 26%);
+        }
+
+        .crosshair-h { position: absolute; top: 50%; left: 0; width: 100%; height: 1px; background-color: rgba(255, 0, 0, 0.9); }
+        .crosshair-v { position: absolute; left: 50%; top: 0; height: 100%; width: 1px; background-color: rgba(255, 0, 0, 0.9); }
+
+        #ui-layer {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            background: rgba(0, 100, 200, 0.3); z-index: 20; backdrop-filter: blur(5px);
+        }
+
+        #kill-flash {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(255, 50, 50, 0.3);
+            pointer-events: none; display: none; z-index: 100;
+            mix-blend-mode: overlay;
+        }
+
+        #game-hud {
+            position: absolute; top: 20px; right: 20px; display: none; z-index: 15;
+            text-align: right; pointer-events: none;
+        }
+
+        .hud-text {
+            color: #ef4444; font-family: monospace; font-weight: bold;
+            font-size: 2rem; text-shadow: 2px 2px 0px #fff;
+        }
+
+        .hud-btn {
+            pointer-events: auto; background: #7f1d1d; color: white; padding: 10px 30px;
+            font-weight: bold; border: 1px solid #ef4444; cursor: pointer; text-transform: uppercase; margin-top: 10px;
+            transition: all 0.2s;
+        }
+        .hud-btn:hover { background: #ef4444; }
+
+        #controls-hint {
+            position: absolute; bottom: 20px; left: 20px; color: #fff;
+            font-family: monospace; background: rgba(0,0,0,0.5); padding: 10px; border-radius: 5px;
+            display: none; z-index: 15;
+        }
+
+        .file-item {
+            background: rgba(0,0,0,0.5); padding: 8px; margin: 4px 0;
+            color: #fff; border-left: 3px solid #ef4444; font-size: 0.9rem;
+            word-break: break-all;
+        }
+
+        /* Panic Indicator */
+        .panic-mode {
+            position: absolute; top: 20px; left: 50%; transform: translateX(-50%);
+            color: yellow; font-weight: bold; font-size: 3rem; 
+            text-shadow: 2px 2px 0 red; display: none;
+            animation: pulse 0.5s infinite;
+        }
+        @keyframes pulse { 0% { transform: translateX(-50%) scale(1); } 50% { transform: translateX(-50%) scale(1.2); } 100% { transform: translateX(-50%) scale(1); } }
+    </style>
+</head>
+<body>
+
+    <div id="kill-flash"></div>
+    <div id="panic-msg" class="panic-mode">PÂNICO!</div>
+
+    <!-- MENU -->
+    <div id="ui-layer">
+        <h1 class="text-7xl font-black mb-2 text-white tracking-tighter" style="text-shadow: 2px 2px 0px #000;">TOON SNIPER</h1>
+        <p class="text-xl mb-8 text-yellow-300 tracking-widest font-mono font-bold" style="text-shadow: 1px 1px 0 #000;">DIA CLARO • PATRULHA INFINITA</p>
+
+        <div class="bg-blue-900/90 p-8 rounded-lg border-2 border-white w-full max-w-xl max-h-[80vh] overflow-y-auto shadow-2xl">
+            <div class="space-y-4 mb-8">
+                <button onclick="document.getElementById('file-input').click()" class="w-full bg-yellow-500 hover:bg-yellow-400 text-black font-bold py-4 rounded flex items-center justify-center gap-2 transition transform hover:scale-105 border-2 border-black">
+                    📁 CARREGAR ARQUIVOS
+                </button>
+                <input type="file" id="file-input" multiple onchange="handleFiles(this.files)" style="display:none;">
+
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="addRandomBots()" class="bg-blue-600 hover:bg-blue-500 text-white py-2 rounded text-sm font-mono font-bold">
+                        +5 TOONS
+                    </button>
+                    <button onclick="clearData()" class="bg-red-600 hover:bg-red-500 text-white py-2 rounded text-sm font-mono border border-white font-bold">
+                        LIMPAR
+                    </button>
+                </div>
+            </div>
+
+            <div class="mb-4">
+                <div class="flex justify-between items-end mb-2 border-b border-white pb-1">
+                    <span class="text-white text-xs uppercase tracking-widest font-bold">População</span>
+                    <span class="text-yellow-300 font-bold text-sm" id="list-count">0</span>
+                </div>
+                <div id="target-list" class="h-48 overflow-y-auto custom-scrollbar p-2 bg-black/20 rounded">
+                    <div class="text-center text-white mt-10 italic">Adicione personagens...</div>
+                </div>
+            </div>
+
+            <button id="play-btn" onclick="startGame()" class="w-full bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-400 hover:to-emerald-500 text-white text-xl font-black py-4 rounded shadow-lg disabled:opacity-50 disabled:cursor-not-allowed transition border-2 border-white">
+                INICIAR / RETOMAR
+            </button>
+        </div>
+    </div>
+
+    <!-- HUD -->
+    <div id="controls-hint">[WASD] MOVER &nbsp; [BOTÃO DIR] MIRA &nbsp; [SCROLL] ZOOM &nbsp; [BOTÃO ESQ] DISPARAR &nbsp; [ESC] LIBERAR MOUSE</div>
+
+    <div id="scope-overlay">
+        <div class="scope-mask"></div>
+        <div class="crosshair-h"></div>
+        <div class="crosshair-v"></div>
+    </div>
+
+    <div id="game-hud">
+        <div class="hud-text" id="hud-counter">ALVOS: 0</div>
+        <button onclick="returnToMenu()" class="hud-btn">VOLTAR AO MENU</button>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/PointerLockControls.js"></script>
+    <script type="module" src="/src/main.js"></script>
+</body>
+</html>
